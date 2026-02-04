@@ -1,0 +1,45 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: initial-configuration
+  namespace: default
+data:
+  semantic-router.yaml: |
+    routes:
+      - name: greeting
+        description: "Handle greeting messages"
+        utterances:
+          - "hello"
+          - "hi there"
+          - "good morning"
+          - "hey"
+        handler: greeting_handler
+      
+      - name: farewell
+        description: "Handle goodbye messages"
+        utterances:
+          - "goodbye"
+          - "see you later"
+          - "bye"
+          - "take care"
+        handler: farewell_handler
+      
+      - name: help
+        description: "Handle help requests"
+        utterances:
+          - "I need help"
+          - "can you help me"
+          - "I have a question"
+          - "assistance needed"
+        handler: help_handler
+    
+    models:
+      embedding:
+        provider: openai
+        model: text-embedding-3-small
+      
+      llm:
+        provider: openai
+        model: gpt-4
+    
+    threshold: 0.7
