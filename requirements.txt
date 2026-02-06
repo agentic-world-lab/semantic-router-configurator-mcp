@@ -1,3 +1,4 @@
 fastmcp==2.12.5
 fastapi[all]==0.119.1
 pyyaml==6.0.2
+kubernetes>=28.0.0

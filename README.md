@@ -1,26 +1,17 @@
 # Semantic Router Configurator MCP Server
 
-This project deploys an MCP server that makes changes to a semantic router configuration YAML file. It is based on the [mcp-httpbin example](https://github.com/antonioberben/kagent-examples/tree/main/mcp-servers/mcp-httpbin) and provides tools for managing semantic router configurations through the Model Context Protocol.
-
-## Features
-
-The MCP server exposes the following tools for managing semantic router configurations:
-
-- **get_config()**: Get the current semantic router configuration
-- **list_routes()**: List all configured routes
-- **add_route(name, description, utterances, handler)**: Add a new route
-- **update_route(name, description, utterances, handler)**: Update an existing route
-- **delete_route(name)**: Delete a route
-- **update_model_config(model_type, provider, model)**: Update embedding or LLM model configuration
-- **set_threshold(threshold)**: Set the similarity threshold for route matching
-- **reset_to_initial_config()**: Reset configuration to initial state
+This project deploys an MCP server as a sidecar for the semantic router that makes changes to a semantic router configuration YAML file. Provides tools for managing semantic router configurations through the Model Context Protocol.
 
 ## Architecture
 
 The server is designed to run in Kubernetes with:
 - An **initial configuration** loaded from a ConfigMap (`initial-configuration`)
 - A **final configuration** stored in an emptyDir volume (`final-config`) that can be shared with other pods
-- Changes are made to the final configuration while preserving the initial configuration
+- Changes are made to the final configuration while preserving the initial configuration.
+
+The MCP server is installed during the semantic router Helm deployment and runs as a sidecar container in the same pod, allowing it to modify the configuration file that the semantic router uses.
+
+The semantic router does not persist a configmap with the configuration anymore. It is the MCP server that is responsible for writing the configuration file that the semantic router will read. This allows the MCP server to manage the configuration lifecycle.
 
 ## Local Development
 
@@ -29,76 +20,52 @@ The server is designed to run in Kubernetes with:
 - Python 3.11+
 - pip
 
-### Run Locally
-
-1. Create and activate a virtualenv:
-   ```bash
-   python3 -m venv .venv
-   source .venv/bin/activate
-   ```
-
-2. Install dependencies:
-   ```bash
-   pip install -U pip
-   pip install -r requirements.txt
-   ```
-
-3. (Optional) Set custom configuration paths:
-   ```bash
-   export INITIAL_CONFIG_PATH="/path/to/initial/semantic-router.yaml"
-   export FINAL_CONFIG_PATH="/path/to/final/semantic-router.yaml"
-   ```
-
-4. Start the MCP server:
-   ```bash
-   python main.py
-   ```
-
-The server will run on `http://localhost:8080`. The MCP endpoint is available at `http://localhost:8080/mcp`.
-
-### Test the Server
-
-Use the MCP inspector to test the server:
-
-```bash
-npx @modelcontextprotocol/inspector --log-level debug --server-url http://localhost:8080/mcp
-```
-
-## Docker
-
-### Build the Image
-
-```bash
-export MY_REPO_NAME=[your-docker-repo]
-docker buildx build --platform linux/amd64,linux/arm64 -t ${MY_REPO_NAME}/semantic-router-configurator-mcp:latest --push .
-```
-
-### Run with Docker
-
-```bash
-docker run --rm -p 8080:8080 ${MY_REPO_NAME}/semantic-router-configurator-mcp:latest
-```
 
 ## Kubernetes Deployment
 
-The `manifest/` folder contains Kubernetes resources for deploying the MCP server.
+### Deploy with Helm
 
-### Deploy to Kubernetes
+First, build and push the MCP server image:
 
-1. Apply the ConfigMap with the initial configuration:
-   ```bash
-   kubectl apply -f manifest/configmap.yaml
-   ```
+```bash
+export SEMANTIC_ROUTER_MCP_IMAGE_REPO="[yourimage-repo]"
+export SEMANTIC_ROUTER_MCP_IMAGE_TAG="[tag]"
+export SEMANTIC_ROUTER_IMAGE_REPO="[yourimage-repo-with-agentgateway-support]"
+export SEMANTIC_ROUTER_IMAGE_TAG="[tag-with-agentgateway-support]"
+```
 
-2. Deploy the MCP server:
-   ```bash
-   kubectl apply -f manifest/deployment.yaml
-   ```
+```bash
+docker buildx build --platform linux/amd64,linux/arm64 -t ${SEMANTIC_ROUTER_MCP_IMAGE_REPO}:${SEMANTIC_ROUTER_MCP_IMAGE_TAG} --push .
+```
 
-3. Create the Service:
-   ```bash
-   kubectl apply -f manifest/service.yaml
-   ```
+Then install kustomize if you don't have it. This is needed for the post-renderer to modify the Helm chart before deployment:
+
+```bash
+brew install kustomize
+```
+
+Deploy the semantic router with the MCP server sidecar:
+
+
+
+```bash
+helm upgrade -i semantic-router oci://ghcr.io/vllm-project/charts/semantic-router \
+--version v0.0.0-latest \
+--namespace vllm-semantic-router-system  \
+--create-namespace   \
+--set image.repository=${SEMANTIC_ROUTER_IMAGE_REPO} \
+--set image.tag=${SEMANTIC_ROUTER_IMAGE_TAG} \
+--set config.classifier.pii_model.pii_mapping_path="models/pii_classifier_modernbert-base_presidio_token_model/label_mapping.json" \
+--set image.pullPolicy=Always \
+--post-renderer ./scripts/kustomize-wrapper.sh \
+-f ./helm/values.yaml
+```
+
+To expose the MCP server as a LoadBalancer service, apply the following manifest:
+
+```bash
+kubectl apply -f manifests/semantic-router-mcp-service.yaml
+```
 
 ### Configuration Volumes
 
@@ -113,76 +80,25 @@ The deployment uses two volumes:
    - Purpose: Stores modified configuration that can be shared with other pods
    - Can be mounted by other pods in the same deployment to read the updated configuration
 
-### Sharing Configuration with Other Pods
+### Sharing Configuration with Semantic Router Pod
 
-To share the configuration with another pod, you can:
-
-1. Use a shared emptyDir volume in a multi-container pod
-2. Use a PersistentVolumeClaim instead of emptyDir for persistence
-3. Mount the same volume in multiple containers
-
-Example multi-container pod configuration:
-
-```yaml
-apiVersion: v1
-kind: Pod
-metadata:
-  name: semantic-router-system
-spec:
-  containers:
-  - name: mcp-server
-    image: semantic-router-configurator-mcp:latest
-    volumeMounts:
-    - name: final-config
-      mountPath: /config/final
-  - name: semantic-router
-    image: your-semantic-router:latest
-    volumeMounts:
-    - name: final-config
-      mountPath: /config
-      readOnly: true
-  volumes:
-  - name: final-config
-    emptyDir: {}
-```
+The MCP server and semantic router are deployed together in the same pod:
 
 ## Example Usage
 
-### Adding a New Route
+Open a terminal and port-forward the MCP server service or use the Loadbalancer service.
 
-Using the MCP server, you can add a new route:
-
-```json
-{
-  "tool": "add_route",
-  "arguments": {
-    "name": "customer_support",
-    "description": "Handle customer service inquiries",
-    "utterances": [
-      "I need help with my account",
-      "How do I reset my password?",
-      "I have a billing question"
-    ],
-    "handler": "support_function"
-  }
-}
+```bash
+export SEM_ROUTER_ADDRESS=$(kubectl get svc -n vllm-semantic-router-system semantic-router-mcp -o jsonpath="{.status.loadBalancer.ingress[0]['hostname','ip']}")
+echo $SEM_ROUTER_ADDRESS
 ```
 
-### Updating Model Configuration
+Open npx inspector and connect to the MCP server:
 
-Update the embedding model:
-
-```json
-{
-  "tool": "update_model_config",
-  "arguments": {
-    "model_type": "embedding",
-    "provider": "openai",
-    "model": "text-embedding-3-large"
-  }
-}
+```bash
+npx @modelcontextprotocol/inspector --log-level debug --server-url http://$SEM_ROUTER_ADDRESS:8081/mcp
 ```
 
-## License
+Then click on the "Connect" button in the inspector UI to connect to the MCP server. You should see the initial configuration loaded in the inspector.
 
-Apache 2.0
+And then to the Tools tab and click on "List Tools" to see the tools defined in the configuration. Use a tool to update the configuration and see the changes reflected in the Semantic Router pod.

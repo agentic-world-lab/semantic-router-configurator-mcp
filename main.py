@@ -11,8 +11,54 @@ logging.basicConfig(level=logging.INFO)
 # Configuration file paths
 INITIAL_CONFIG_PATH = os.environ.get("INITIAL_CONFIG_PATH", "/config/initial/semantic-router.yaml")
 FINAL_CONFIG_PATH = os.environ.get("FINAL_CONFIG_PATH", "/config/final/semantic-router.yaml")
+CONFIG_MAP_NAME = os.environ.get("CONFIG_MAP_NAME", "semantic-router-config")
+CONFIG_MAP_NAMESPACE = os.environ.get("CONFIG_MAP_NAMESPACE", "vllm-semantic-router-system")
 
 mcp = FastMCP("Semantic Router Configurator MCP Server")
+
+
+def is_kubernetes() -> bool:
+    """Check if running inside a Kubernetes cluster."""
+    return "KUBERNETES_SERVICE_HOST" in os.environ
+
+
+def update_configmap(config: Dict[str, Any]) -> None:
+    """Update ConfigMap in Kubernetes with the current configuration (config.yaml only)."""
+    if not is_kubernetes():
+        logging.info("Not running in Kubernetes, skipping ConfigMap update")
+        return
+    
+    try:
+        from kubernetes import client, config as k8s_config
+        
+        # Load in-cluster configuration
+        k8s_config.load_incluster_config()
+        v1 = client.CoreV1Api()
+        
+        # Prepare config data
+        config_yaml = yaml.dump(config, default_flow_style=False, sort_keys=False)
+        
+        # Get the ConfigMap
+        try:
+            cm = v1.read_namespaced_config_map(CONFIG_MAP_NAME, CONFIG_MAP_NAMESPACE)
+            
+            # Preserve other keys, only update config.yaml
+            if "config.yaml" not in cm.data:
+                logging.warning(f"config.yaml key not found in ConfigMap {CONFIG_MAP_NAME}")
+            
+            cm.data["config.yaml"] = config_yaml
+            v1.patch_namespaced_config_map(CONFIG_MAP_NAME, CONFIG_MAP_NAMESPACE, cm)
+            logging.info(f"Successfully updated config.yaml in ConfigMap {CONFIG_MAP_NAME}/{CONFIG_MAP_NAMESPACE}")
+            
+        except client.exceptions.ApiException as e:
+            if e.status == 404:
+                logging.warning(f"ConfigMap {CONFIG_MAP_NAME} not found in namespace {CONFIG_MAP_NAMESPACE}")
+            else:
+                logging.error(f"Failed to update ConfigMap: {e}")
+    except ImportError:
+        logging.warning("kubernetes client not installed, skipping ConfigMap update")
+    except Exception as e:
+        logging.error(f"Error updating ConfigMap: {e}")
 
 
 def load_config() -> Dict[str, Any]:
@@ -31,7 +77,7 @@ def load_config() -> Dict[str, Any]:
 
 
 def save_config(config: Dict[str, Any]) -> None:
-    """Save the configuration to the final config path."""
+    """Save the configuration to the final config path and update ConfigMap if in Kubernetes."""
     # Ensure the directory exists
     os.makedirs(os.path.dirname(FINAL_CONFIG_PATH), exist_ok=True)
     
@@ -39,6 +85,9 @@ def save_config(config: Dict[str, Any]) -> None:
         yaml.dump(config, f, default_flow_style=False, sort_keys=False)
     
     logging.info(f"Saved configuration to {FINAL_CONFIG_PATH}")
+    
+    # Update ConfigMap in Kubernetes
+    update_configmap(config)
 
 
 @mcp.tool()
@@ -256,6 +305,113 @@ async def reset_to_initial_config(ctx: Context) -> Dict[str, Any]:
     return {"success": True, "message": "Configuration reset to initial state"}
 
 
+@mcp.tool()
+async def add_decision(
+    ctx: Context,
+    name: str,
+    description: str,
+    priority: int,
+    model_refs: List[Dict[str, Any]],
+    rules: Dict[str, Any],
+    plugins: Optional[List[Dict[str, Any]]] = None
+) -> Dict[str, Any]:
+    """
+    Add a new decision to the semantic router configuration.
+    
+    Args:
+        name: Name of the decision (must be unique)
+        description: Description of what the decision handles
+        priority: Priority level for this decision
+        model_refs: List of model references with structure:
+                   [{"model": "model-name", "use_reasoning": true/false}]
+        rules: Rules configuration for this decision (e.g., {"conditions": [...], "operator": "OR"})
+        plugins: Optional list of plugins (defaults to system_prompt plugin)
+    
+    Returns:
+        Confirmation with the added decision
+    """
+    logging.info(f"Adding decision: {name}")
+    config = load_config()
+    
+    # Initialize decisions list if it doesn't exist
+    if "decisions" not in config:
+        config["decisions"] = []
+    
+    # Check if decision already exists
+    existing_decision = next((d for d in config["decisions"] if d.get("name") == name), None)
+    if existing_decision:
+        return {"error": f"Decision '{name}' already exists. Use update_decision to modify it."}
+    
+    # Default plugins if not provided
+    if plugins is None:
+        plugins = [
+            {
+                "configuration": {
+                    "enabled": False,
+                    "mode": "replace",
+                    "system_prompt": "You are a helpful assistant."
+                },
+                "type": "system_prompt"
+            }
+        ]
+    
+    # Create new decision
+    new_decision = {
+        "description": description,
+        "modelRefs": model_refs,
+        "name": name,
+        "plugins": plugins,
+        "priority": priority,
+        "rules": rules
+    }
+    
+    config["decisions"].append(new_decision)
+    save_config(config)
+    
+    logging.info(f"Decision '{name}' added successfully")
+    return {"success": True, "decision": new_decision, "total_decisions": len(config["decisions"])}
+
+
+@mcp.tool()
+async def remove_decision(ctx: Context, name: str) -> Dict[str, Any]:
+    """
+    Remove a decision from the semantic router configuration.
+    
+    Args:
+        name: Name of the decision to remove
+    
+    Returns:
+        Confirmation of removal
+    """
+    logging.info(f"Removing decision: {name}")
+    config = load_config()
+    
+    # Filter out the decision to delete
+    original_count = len(config.get("decisions", []))
+    config["decisions"] = [d for d in config.get("decisions", []) if d.get("name") != name]
+    new_count = len(config["decisions"])
+    
+    if original_count == new_count:
+        return {"error": f"Decision '{name}' not found"}
+    
+    save_config(config)
+    
+    logging.info(f"Decision '{name}' removed successfully")
+    return {"success": True, "deleted": name, "remaining_decisions": new_count}
+
+
 if __name__ == "__main__":
+    # Initialize final config from initial config if it doesn't exist
+    if not os.path.exists(FINAL_CONFIG_PATH):
+        logging.info("Final config not found, initializing from initial config")
+        if os.path.exists(INITIAL_CONFIG_PATH):
+            os.makedirs(os.path.dirname(FINAL_CONFIG_PATH), exist_ok=True)
+            with open(INITIAL_CONFIG_PATH, 'r') as f:
+                initial_config = yaml.safe_load(f)
+            save_config(initial_config)
+            logging.info(f"Copied initial config from {INITIAL_CONFIG_PATH} to {FINAL_CONFIG_PATH}")
+        else:
+            logging.warning(f"Initial config not found at {INITIAL_CONFIG_PATH}")
+    
     # Listen on 0.0.0.0 for external access
-    mcp.run(transport="http", port=8080, host="0.0.0.0")
+    mcp.run(transport="http", port=8081, host="0.0.0.0")
