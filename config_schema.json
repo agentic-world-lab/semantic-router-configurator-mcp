@@ -1,0 +1,1892 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "RouterConfig",
+    "type": "object",
+    "properties": {
+        "config_source": {
+            "type": "string",
+            "enum": [
+                "file",
+                "kubernetes"
+            ],
+            "default": "file",
+            "description": "where to load dynamic configuration from"
+        },
+        "mom_registry": {
+            "type": "object",
+            "additionalProperties": {
+                "type": "string"
+            },
+            "description": "maps local model paths to HuggingFace repository IDs"
+        },
+        "embedding_models": {
+            "$ref": "#/definitions/EmbeddingModels"
+        },
+        "bert_model": {
+            "$ref": "#/definitions/BertModel"
+        },
+        "classifier": {
+            "$ref": "#/definitions/Classifier"
+        },
+        "prompt_guard": {
+            "$ref": "#/definitions/PromptGuardConfig"
+        },
+        "hallucination_mitigation": {
+            "$ref": "#/definitions/HallucinationMitigationConfig"
+        },
+        "feedback_detector": {
+            "$ref": "#/definitions/FeedbackDetectorConfig"
+        },
+        "external_models": {
+            "type": "array",
+            "items": {
+                "$ref": "#/definitions/ExternalModelConfig"
+            }
+        },
+        "semantic_cache": {
+            "$ref": "#/definitions/SemanticCache"
+        },
+        "response_api": {
+            "$ref": "#/definitions/ResponseAPIConfig"
+        },
+        "router_replay": {
+            "$ref": "#/definitions/RouterReplayConfig"
+        },
+        "looper": {
+            "$ref": "#/definitions/LooperConfig"
+        },
+        "observability": {
+            "$ref": "#/definitions/ObservabilityConfig"
+        },
+        "api": {
+            "$ref": "#/definitions/APIConfig"
+        },
+        "auto_model_name": {
+            "type": "string",
+            "description": "Auto model name for automatic model selection (default: 'MoM')"
+        },
+        "include_config_models_in_list": {
+            "type": "boolean",
+            "description": "Include configured models in /v1/models list endpoint"
+        },
+        "clear_route_cache": {
+            "type": "boolean",
+            "description": "Gateway route cache clearing"
+        },
+        "keyword_rules": {
+            "type": "array",
+            "items": {
+                "$ref": "#/definitions/KeywordRule"
+            }
+        },
+        "embedding_rules": {
+            "type": "array",
+            "items": {
+                "$ref": "#/definitions/EmbeddingRule"
+            }
+        },
+        "categories": {
+            "type": "array",
+            "items": {
+                "$ref": "#/definitions/Category"
+            }
+        },
+        "fact_check_rules": {
+            "type": "array",
+            "items": {
+                "$ref": "#/definitions/FactCheckRule"
+            }
+        },
+        "user_feedback_rules": {
+            "type": "array",
+            "items": {
+                "$ref": "#/definitions/UserFeedbackRule"
+            }
+        },
+        "preference_rules": {
+            "type": "array",
+            "items": {
+                "$ref": "#/definitions/PreferenceRule"
+            }
+        },
+        "language_rules": {
+            "type": "array",
+            "items": {
+                "$ref": "#/definitions/LanguageRule"
+            }
+        },
+        "latency_rules": {
+            "type": "array",
+            "items": {
+                "$ref": "#/definitions/LatencyRule"
+            }
+        },
+        "context_rules": {
+            "type": "array",
+            "items": {
+                "$ref": "#/definitions/ContextRule"
+            }
+        },
+        "complexity_rules": {
+            "type": "array",
+            "items": {
+                "$ref": "#/definitions/ComplexityRule"
+            }
+        },
+        "decisions": {
+            "type": "array",
+            "items": {
+                "$ref": "#/definitions/Decision"
+            }
+        },
+        "strategy": {
+            "type": "string",
+            "enum": [
+                "priority",
+                "confidence"
+            ],
+            "description": "Strategy for selecting decision when multiple decisions match"
+        },
+        "model_selection": {
+            "$ref": "#/definitions/ModelSelectionConfig"
+        },
+        "default_reasoning_effort": {
+            "type": "string"
+        },
+        "reasoning_families": {
+            "type": "object",
+            "additionalProperties": {
+                "$ref": "#/definitions/ReasoningFamilyConfig"
+            }
+        },
+        "model_config": {
+            "type": "object",
+            "additionalProperties": {
+                "$ref": "#/definitions/ModelParams"
+            }
+        },
+        "default_model": {
+            "type": "string"
+        },
+        "vllm_endpoints": {
+            "type": "array",
+            "items": {
+                "$ref": "#/definitions/VLLMEndpoint"
+            }
+        },
+        "tools": {
+            "$ref": "#/definitions/ToolsConfig"
+        }
+    },
+    "definitions": {
+        "EmbeddingModels": {
+            "type": "object",
+            "properties": {
+                "qwen3_model_path": {
+                    "type": "string"
+                },
+                "gemma_model_path": {
+                    "type": "string"
+                },
+                "mmbert_model_path": {
+                    "type": "string"
+                },
+                "use_cpu": {
+                    "type": "boolean"
+                },
+                "hnsw_config": {
+                    "$ref": "#/definitions/HNSWConfig"
+                }
+            },
+            "required": [
+                "qwen3_model_path",
+                "gemma_model_path",
+                "mmbert_model_path",
+                "use_cpu"
+            ]
+        },
+        "HNSWConfig": {
+            "type": "object",
+            "properties": {
+                "model_type": {
+                    "type": "string"
+                },
+                "preload_embeddings": {
+                    "type": "boolean"
+                },
+                "target_dimension": {
+                    "type": "integer"
+                },
+                "target_layer": {
+                    "type": "integer"
+                },
+                "enable_soft_matching": {
+                    "type": "boolean"
+                },
+                "min_score_threshold": {
+                    "type": "number"
+                }
+            },
+            "required": [
+                "preload_embeddings"
+            ]
+        },
+        "BertModel": {
+            "type": "object",
+            "properties": {
+                "model_id": {
+                    "type": "string"
+                },
+                "threshold": {
+                    "type": "number"
+                },
+                "use_cpu": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "model_id",
+                "threshold",
+                "use_cpu"
+            ]
+        },
+        "Classifier": {
+            "type": "object",
+            "properties": {
+                "category_model": {
+                    "$ref": "#/definitions/CategoryModel"
+                },
+                "mcp_category_model": {
+                    "$ref": "#/definitions/MCPCategoryModel"
+                },
+                "pii_model": {
+                    "$ref": "#/definitions/PIIModel"
+                },
+                "preference_model": {
+                    "$ref": "#/definitions/PreferenceModelConfig"
+                }
+            },
+            "required": [
+                "category_model",
+                "pii_model"
+            ]
+        },
+        "CategoryModel": {
+            "type": "object",
+            "properties": {
+                "model_id": {
+                    "type": "string"
+                },
+                "threshold": {
+                    "type": "number"
+                },
+                "use_cpu": {
+                    "type": "boolean"
+                },
+                "use_modernbert": {
+                    "type": "boolean"
+                },
+                "use_mmbert_32k": {
+                    "type": "boolean"
+                },
+                "category_mapping_path": {
+                    "type": "string"
+                },
+                "fallback_category": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "model_id",
+                "threshold",
+                "use_cpu",
+                "use_modernbert",
+                "category_mapping_path"
+            ]
+        },
+        "MCPCategoryModel": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "transport_type": {
+                    "type": "string"
+                },
+                "command": {
+                    "type": "string"
+                },
+                "args": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "url": {
+                    "type": "string"
+                },
+                "tool_name": {
+                    "type": "string"
+                },
+                "threshold": {
+                    "type": "number"
+                },
+                "timeout_seconds": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "enabled",
+                "transport_type",
+                "threshold"
+            ]
+        },
+        "PIIModel": {
+            "type": "object",
+            "properties": {
+                "model_id": {
+                    "type": "string"
+                },
+                "threshold": {
+                    "type": "number"
+                },
+                "use_cpu": {
+                    "type": "boolean"
+                },
+                "use_mmbert_32k": {
+                    "type": "boolean"
+                },
+                "pii_mapping_path": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "model_id",
+                "threshold",
+                "use_cpu",
+                "pii_mapping_path"
+            ]
+        },
+        "PromptGuardConfig": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "model_id": {
+                    "type": "string"
+                },
+                "threshold": {
+                    "type": "number"
+                },
+                "use_cpu": {
+                    "type": "boolean"
+                },
+                "use_modernbert": {
+                    "type": "boolean"
+                },
+                "use_mmbert_32k": {
+                    "type": "boolean"
+                },
+                "jailbreak_mapping_path": {
+                    "type": "string"
+                },
+                "use_vllm": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "enabled",
+                "model_id",
+                "threshold",
+                "use_cpu",
+                "use_modernbert",
+                "jailbreak_mapping_path"
+            ]
+        },
+        "HallucinationMitigationConfig": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "fact_check_model": {
+                    "$ref": "#/definitions/FactCheckModelConfig"
+                },
+                "hallucination_model": {
+                    "$ref": "#/definitions/HallucinationModelConfig"
+                },
+                "nli_model": {
+                    "$ref": "#/definitions/NLIModelConfig"
+                },
+                "on_hallucination_detected": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "enabled",
+                "fact_check_model",
+                "hallucination_model",
+                "nli_model"
+            ]
+        },
+        "FactCheckModelConfig": {
+            "type": "object",
+            "properties": {
+                "model_id": {
+                    "type": "string"
+                },
+                "threshold": {
+                    "type": "number"
+                },
+                "use_cpu": {
+                    "type": "boolean"
+                },
+                "use_mmbert_32k": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "model_id",
+                "threshold",
+                "use_cpu"
+            ]
+        },
+        "HallucinationModelConfig": {
+            "type": "object",
+            "properties": {
+                "model_id": {
+                    "type": "string"
+                },
+                "threshold": {
+                    "type": "number"
+                },
+                "use_cpu": {
+                    "type": "boolean"
+                },
+                "min_span_length": {
+                    "type": "integer"
+                },
+                "min_span_confidence": {
+                    "type": "number"
+                },
+                "context_window_size": {
+                    "type": "integer"
+                },
+                "enable_nli_filtering": {
+                    "type": "boolean"
+                },
+                "nli_entailment_threshold": {
+                    "type": "number"
+                }
+            },
+            "required": [
+                "model_id",
+                "threshold",
+                "use_cpu"
+            ]
+        },
+        "NLIModelConfig": {
+            "type": "object",
+            "properties": {
+                "model_id": {
+                    "type": "string"
+                },
+                "threshold": {
+                    "type": "number"
+                },
+                "use_cpu": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "model_id",
+                "threshold",
+                "use_cpu"
+            ]
+        },
+        "FeedbackDetectorConfig": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "model_id": {
+                    "type": "string"
+                },
+                "threshold": {
+                    "type": "number"
+                },
+                "use_cpu": {
+                    "type": "boolean"
+                },
+                "use_modernbert": {
+                    "type": "boolean"
+                },
+                "use_mmbert_32k": {
+                    "type": "boolean"
+                },
+                "feedback_mapping_path": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "enabled",
+                "model_id",
+                "threshold",
+                "use_cpu",
+                "use_modernbert",
+                "feedback_mapping_path"
+            ]
+        },
+        "PreferenceModelConfig": {
+            "type": "object",
+            "properties": {
+                "model_id": {
+                    "type": "string"
+                },
+                "threshold": {
+                    "type": "number"
+                },
+                "use_cpu": {
+                    "type": "boolean"
+                },
+                "use_qwen3": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "model_id",
+                "use_cpu"
+            ]
+        },
+        "ExternalModelConfig": {
+            "type": "object",
+            "properties": {
+                "llm_provider": {
+                    "type": "string"
+                },
+                "model_role": {
+                    "type": "string"
+                },
+                "llm_endpoint": {
+                    "$ref": "#/definitions/ClassifierVLLMEndpoint"
+                },
+                "llm_model_name": {
+                    "type": "string"
+                },
+                "llm_timeout_seconds": {
+                    "type": "integer"
+                },
+                "parser_type": {
+                    "type": "string"
+                },
+                "threshold": {
+                    "type": "number"
+                },
+                "access_key": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "llm_provider",
+                "model_role"
+            ]
+        },
+        "ClassifierVLLMEndpoint": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "port": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "use_chat_template": {
+                    "type": "boolean"
+                },
+                "prompt_template": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "address",
+                "port"
+            ]
+        },
+        "SemanticCache": {
+            "type": "object",
+            "properties": {
+                "backend_type": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "similarity_threshold": {
+                    "type": "number"
+                },
+                "max_entries": {
+                    "type": "integer"
+                },
+                "ttl_seconds": {
+                    "type": "integer"
+                },
+                "eviction_policy": {
+                    "type": "string"
+                },
+                "redis": {
+                    "$ref": "#/definitions/RedisConfig"
+                },
+                "milvus": {
+                    "$ref": "#/definitions/MilvusConfig"
+                },
+                "backend_config_path": {
+                    "type": "string"
+                },
+                "embedding_model": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "enabled"
+            ]
+        },
+        "RedisConfig": {
+            "type": "object",
+            "additionalProperties": true
+        },
+        "MilvusConfig": {
+            "type": "object",
+            "additionalProperties": true
+        },
+        "ResponseAPIConfig": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "store_backend": {
+                    "type": "string"
+                },
+                "ttl_seconds": {
+                    "type": "integer"
+                },
+                "max_responses": {
+                    "type": "integer"
+                },
+                "backend_config_path": {
+                    "type": "string"
+                },
+                "milvus": {
+                    "$ref": "#/definitions/ResponseAPIMilvusConfig"
+                },
+                "redis": {
+                    "$ref": "#/definitions/ResponseAPIRedisConfig"
+                }
+            },
+            "required": [
+                "enabled"
+            ]
+        },
+        "ResponseAPIMilvusConfig": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "database": {
+                    "type": "string"
+                },
+                "collection": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "address"
+            ]
+        },
+        "ResponseAPIRedisConfig": {
+            "type": "object",
+            "additionalProperties": true
+        },
+        "RouterReplayConfig": {
+            "type": "object",
+            "properties": {
+                "store_backend": {
+                    "type": "string"
+                },
+                "ttl_seconds": {
+                    "type": "integer"
+                },
+                "async_writes": {
+                    "type": "boolean"
+                },
+                "redis": {
+                    "$ref": "#/definitions/RouterReplayRedisConfig"
+                },
+                "postgres": {
+                    "$ref": "#/definitions/RouterReplayPostgresConfig"
+                },
+                "milvus": {
+                    "$ref": "#/definitions/RouterReplayMilvusConfig"
+                }
+            }
+        },
+        "RouterReplayRedisConfig": {
+            "type": "object",
+            "additionalProperties": true
+        },
+        "RouterReplayPostgresConfig": {
+            "type": "object",
+            "additionalProperties": true
+        },
+        "RouterReplayMilvusConfig": {
+            "type": "object",
+            "additionalProperties": true
+        },
+        "LooperConfig": {
+            "type": "object",
+            "properties": {
+                "endpoint": {
+                    "type": "string"
+                },
+                "timeout_seconds": {
+                    "type": "integer"
+                },
+                "retry_count": {
+                    "type": "integer"
+                },
+                "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "endpoint"
+            ]
+        },
+        "ObservabilityConfig": {
+            "type": "object",
+            "properties": {
+                "tracing": {
+                    "$ref": "#/definitions/TracingConfig"
+                },
+                "metrics": {
+                    "$ref": "#/definitions/MetricsConfig"
+                }
+            },
+            "required": [
+                "tracing",
+                "metrics"
+            ]
+        },
+        "TracingConfig": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "provider": {
+                    "type": "string"
+                },
+                "exporter": {
+                    "$ref": "#/definitions/TracingExporterConfig"
+                },
+                "sampling": {
+                    "$ref": "#/definitions/TracingSamplingConfig"
+                },
+                "resource": {
+                    "$ref": "#/definitions/TracingResourceConfig"
+                }
+            },
+            "required": [
+                "enabled",
+                "exporter",
+                "sampling",
+                "resource"
+            ]
+        },
+        "TracingExporterConfig": {
+            "type": "object",
+            "properties": {
+                "type": {
+                    "type": "string"
+                },
+                "endpoint": {
+                    "type": "string"
+                },
+                "insecure": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type"
+            ]
+        },
+        "TracingSamplingConfig": {
+            "type": "object",
+            "properties": {
+                "type": {
+                    "type": "string"
+                },
+                "rate": {
+                    "type": "number"
+                }
+            },
+            "required": [
+                "type"
+            ]
+        },
+        "TracingResourceConfig": {
+            "type": "object",
+            "properties": {
+                "service_name": {
+                    "type": "string"
+                },
+                "service_version": {
+                    "type": "string"
+                },
+                "deployment_environment": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "service_name"
+            ]
+        },
+        "MetricsConfig": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "windowed_metrics": {
+                    "$ref": "#/definitions/WindowedMetricsConfig"
+                }
+            },
+            "required": [
+                "windowed_metrics"
+            ]
+        },
+        "WindowedMetricsConfig": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "time_windows": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "update_interval": {
+                    "type": "string"
+                },
+                "model_metrics": {
+                    "type": "boolean"
+                },
+                "queue_depth_estimation": {
+                    "type": "boolean"
+                },
+                "max_models": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "enabled",
+                "model_metrics",
+                "queue_depth_estimation"
+            ]
+        },
+        "APIConfig": {
+            "type": "object",
+            "properties": {
+                "batch_classification": {
+                    "type": "object",
+                    "properties": {
+                        "metrics": {
+                            "$ref": "#/definitions/BatchClassificationMetricsConfig"
+                        }
+                    }
+                }
+            },
+            "required": [
+                "batch_classification"
+            ]
+        },
+        "BatchClassificationMetricsConfig": {
+            "type": "object",
+            "properties": {
+                "sample_rate": {
+                    "type": "number"
+                },
+                "batch_size_ranges": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/BatchSizeRangeConfig"
+                    }
+                },
+                "duration_buckets": {
+                    "type": "array",
+                    "items": {
+                        "type": "number"
+                    }
+                },
+                "size_buckets": {
+                    "type": "array",
+                    "items": {
+                        "type": "number"
+                    }
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "detailed_goroutine_tracking": {
+                    "type": "boolean"
+                },
+                "high_resolution_timing": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "BatchSizeRangeConfig": {
+            "type": "object",
+            "properties": {
+                "min": {
+                    "type": "integer"
+                },
+                "max": {
+                    "type": "integer"
+                },
+                "label": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "min",
+                "max",
+                "label"
+            ]
+        },
+        "KeywordRule": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "operator": {
+                    "type": "string"
+                },
+                "keywords": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "case_sensitive": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "name",
+                "operator",
+                "keywords",
+                "case_sensitive"
+            ]
+        },
+        "EmbeddingRule": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "threshold": {
+                    "type": "number"
+                },
+                "candidates": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "aggregation_method": {
+                    "type": "string",
+                    "enum": [
+                        "mean",
+                        "max",
+                        "any"
+                    ]
+                }
+            },
+            "required": [
+                "name",
+                "threshold",
+                "candidates",
+                "aggregation_method"
+            ]
+        },
+        "Category": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "mmlu_categories": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "model_scores": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ModelScore"
+                    }
+                },
+                "system_prompt": {
+                    "type": "string"
+                },
+                "system_prompt_enabled": {
+                    "type": "boolean"
+                },
+                "system_prompt_mode": {
+                    "type": "string"
+                },
+                "semantic_cache_enabled": {
+                    "type": "boolean"
+                },
+                "semantic_cache_similarity_threshold": {
+                    "type": "number"
+                },
+                "jailbreak_enabled": {
+                    "type": "boolean"
+                },
+                "jailbreak_threshold": {
+                    "type": "number"
+                },
+                "pii_enabled": {
+                    "type": "boolean"
+                },
+                "pii_threshold": {
+                    "type": "number"
+                }
+            },
+            "required": [
+                "name"
+            ]
+        },
+        "ModelScore": {
+            "type": "object",
+            "properties": {
+                "model": {
+                    "type": "string"
+                },
+                "score": {
+                    "type": "number"
+                },
+                "use_reasoning": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "model",
+                "score"
+            ]
+        },
+        "FactCheckRule": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "name"
+            ]
+        },
+        "UserFeedbackRule": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "name"
+            ]
+        },
+        "PreferenceRule": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "name"
+            ]
+        },
+        "LanguageRule": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "name"
+            ]
+        },
+        "LatencyRule": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "tpot_percentile": {
+                    "type": "integer"
+                },
+                "ttft_percentile": {
+                    "type": "integer"
+                },
+                "description": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "name"
+            ]
+        },
+        "ContextRule": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "min_tokens": {
+                    "type": "string"
+                },
+                "max_tokens": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "name",
+                "min_tokens",
+                "max_tokens"
+            ]
+        },
+        "ComplexityRule": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "threshold": {
+                    "type": "number"
+                },
+                "hard": {
+                    "$ref": "#/definitions/ComplexityCandidates"
+                },
+                "easy": {
+                    "$ref": "#/definitions/ComplexityCandidates"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "composer": {
+                    "$ref": "#/definitions/RuleCombination"
+                }
+            },
+            "required": [
+                "name",
+                "threshold",
+                "hard",
+                "easy"
+            ]
+        },
+        "ComplexityCandidates": {
+            "type": "object",
+            "properties": {
+                "candidates": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "candidates"
+            ]
+        },
+        "Decision": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "priority": {
+                    "type": "integer"
+                },
+                "rules": {
+                    "$ref": "#/definitions/RuleCombination"
+                },
+                "modelSelectionAlgorithm": {
+                    "$ref": "#/definitions/ModelSelectionConfig"
+                },
+                "modelRefs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ModelRef"
+                    }
+                },
+                "algorithm": {
+                    "$ref": "#/definitions/AlgorithmConfig"
+                },
+                "plugins": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/DecisionPlugin"
+                    }
+                }
+            },
+            "required": [
+                "name",
+                "rules"
+            ]
+        },
+        "RuleCombination": {
+            "type": "object",
+            "properties": {
+                "operator": {
+                    "type": "string",
+                    "enum": [
+                        "AND",
+                        "OR"
+                    ]
+                },
+                "conditions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/RuleCondition"
+                    }
+                }
+            },
+            "required": [
+                "operator",
+                "conditions"
+            ]
+        },
+        "RuleCondition": {
+            "type": "object",
+            "properties": {
+                "type": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "type",
+                "name"
+            ]
+        },
+        "ModelRef": {
+            "type": "object",
+            "properties": {
+                "model": {
+                    "type": "string"
+                },
+                "lora_name": {
+                    "type": "string"
+                },
+                "use_reasoning": {
+                    "type": "boolean"
+                },
+                "reasoning_description": {
+                    "type": "string"
+                },
+                "reasoning_effort": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "model"
+            ]
+        },
+        "DecisionPlugin": {
+            "type": "object",
+            "properties": {
+                "type": {
+                    "type": "string"
+                },
+                "configuration": {
+                    "type": "object",
+                    "additionalProperties": true
+                }
+            },
+            "required": [
+                "type"
+            ]
+        },
+        "ModelSelectionConfig": {
+            "type": "object",
+            "properties": {
+                "method": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "elo": {
+                    "$ref": "#/definitions/EloSelectionConfig"
+                },
+                "router_dc": {
+                    "$ref": "#/definitions/RouterDCSelectionConfig"
+                },
+                "automix": {
+                    "$ref": "#/definitions/AutoMixSelectionConfig"
+                },
+                "hybrid": {
+                    "$ref": "#/definitions/HybridSelectionConfig"
+                },
+                "ml": {
+                    "$ref": "#/definitions/MLSelectionConfig"
+                }
+            }
+        },
+        "EloSelectionConfig": {
+            "type": "object",
+            "properties": {
+                "initial_rating": {
+                    "type": "number"
+                },
+                "k_factor": {
+                    "type": "number"
+                },
+                "category_weighted": {
+                    "type": "boolean"
+                },
+                "decay_factor": {
+                    "type": "number"
+                },
+                "min_comparisons": {
+                    "type": "integer"
+                },
+                "cost_scaling_factor": {
+                    "type": "number"
+                },
+                "storage_path": {
+                    "type": "string"
+                },
+                "auto_save_interval": {
+                    "type": "string"
+                }
+            }
+        },
+        "RouterDCSelectionConfig": {
+            "type": "object",
+            "properties": {
+                "temperature": {
+                    "type": "number"
+                },
+                "dimension_size": {
+                    "type": "integer"
+                },
+                "min_similarity": {
+                    "type": "number"
+                },
+                "use_query_contrastive": {
+                    "type": "boolean"
+                },
+                "use_model_contrastive": {
+                    "type": "boolean"
+                },
+                "require_descriptions": {
+                    "type": "boolean"
+                },
+                "use_capabilities": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "AutoMixSelectionConfig": {
+            "type": "object",
+            "properties": {
+                "verification_threshold": {
+                    "type": "number"
+                },
+                "max_escalations": {
+                    "type": "integer"
+                },
+                "cost_aware_routing": {
+                    "type": "boolean"
+                },
+                "cost_quality_tradeoff": {
+                    "type": "number"
+                },
+                "discount_factor": {
+                    "type": "number"
+                },
+                "use_logprob_verification": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "HybridSelectionConfig": {
+            "type": "object",
+            "properties": {
+                "elo_weight": {
+                    "type": "number"
+                },
+                "router_dc_weight": {
+                    "type": "number"
+                },
+                "automix_weight": {
+                    "type": "number"
+                },
+                "cost_weight": {
+                    "type": "number"
+                },
+                "quality_gap_threshold": {
+                    "type": "number"
+                },
+                "normalize_scores": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "MLSelectionConfig": {
+            "type": "object",
+            "properties": {
+                "models_path": {
+                    "type": "string"
+                },
+                "embedding_dim": {
+                    "type": "integer"
+                },
+                "knn": {
+                    "$ref": "#/definitions/MLKNNConfig"
+                },
+                "kmeans": {
+                    "$ref": "#/definitions/MLKMeansConfig"
+                },
+                "svm": {
+                    "$ref": "#/definitions/MLSVMConfig"
+                }
+            }
+        },
+        "MLKNNConfig": {
+            "type": "object",
+            "properties": {
+                "k": {
+                    "type": "integer"
+                },
+                "pretrained_path": {
+                    "type": "string"
+                }
+            }
+        },
+        "MLKMeansConfig": {
+            "type": "object",
+            "properties": {
+                "num_clusters": {
+                    "type": "integer"
+                },
+                "efficiency_weight": {
+                    "type": "number"
+                },
+                "pretrained_path": {
+                    "type": "string"
+                }
+            }
+        },
+        "MLSVMConfig": {
+            "type": "object",
+            "properties": {
+                "kernel": {
+                    "type": "string"
+                },
+                "gamma": {
+                    "type": "number"
+                },
+                "pretrained_path": {
+                    "type": "string"
+                }
+            }
+        },
+        "ReasoningFamilyConfig": {
+            "type": "object",
+            "properties": {
+                "type": {
+                    "type": "string"
+                },
+                "parameter": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "type",
+                "parameter"
+            ]
+        },
+        "ModelParams": {
+            "type": "object",
+            "properties": {
+                "preferred_endpoints": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "pricing": {
+                    "$ref": "#/definitions/ModelPricing"
+                },
+                "reasoning_family": {
+                    "type": "string"
+                },
+                "loras": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/LoRAAdapter"
+                    }
+                },
+                "access_key": {
+                    "type": "string"
+                },
+                "param_size": {
+                    "type": "string"
+                },
+                "api_format": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "capabilities": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "quality_score": {
+                    "type": "number"
+                },
+                "external_model_ids": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "ModelPricing": {
+            "type": "object",
+            "properties": {
+                "currency": {
+                    "type": "string"
+                },
+                "prompt_per_1m": {
+                    "type": "number"
+                },
+                "completion_per_1m": {
+                    "type": "number"
+                }
+            }
+        },
+        "LoRAAdapter": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "name"
+            ]
+        },
+        "VLLMEndpoint": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "address": {
+                    "type": "string"
+                },
+                "port": {
+                    "type": "integer"
+                },
+                "weight": {
+                    "type": "integer"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "api_key": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "name",
+                "address",
+                "port"
+            ]
+        },
+        "ToolsConfig": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "top_k": {
+                    "type": "integer"
+                },
+                "similarity_threshold": {
+                    "type": "number"
+                },
+                "tools_db_path": {
+                    "type": "string"
+                },
+                "fallback_to_empty": {
+                    "type": "boolean"
+                },
+                "advanced_filtering": {
+                    "$ref": "#/definitions/AdvancedToolFilteringConfig"
+                }
+            },
+            "required": [
+                "enabled",
+                "top_k",
+                "tools_db_path",
+                "fallback_to_empty"
+            ]
+        },
+        "AdvancedToolFilteringConfig": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "candidate_pool_size": {
+                    "type": "integer"
+                },
+                "min_lexical_overlap": {
+                    "type": "integer"
+                },
+                "min_combined_score": {
+                    "type": "number"
+                },
+                "weights": {
+                    "$ref": "#/definitions/ToolFilteringWeights"
+                },
+                "use_category_filter": {
+                    "type": "boolean"
+                },
+                "category_confidence_threshold": {
+                    "type": "number"
+                },
+                "allow_tools": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "block_tools": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "enabled"
+            ]
+        },
+        "ToolFilteringWeights": {
+            "type": "object",
+            "properties": {
+                "embed": {
+                    "type": "number"
+                },
+                "lexical": {
+                    "type": "number"
+                },
+                "tag": {
+                    "type": "number"
+                },
+                "name": {
+                    "type": "number"
+                },
+                "category": {
+                    "type": "number"
+                }
+            }
+        },
+        "AlgorithmConfig": {
+            "type": "object",
+            "properties": {
+                "type": {
+                    "type": "string"
+                },
+                "confidence": {
+                    "$ref": "#/definitions/ConfidenceAlgorithmConfig"
+                },
+                "ratings": {
+                    "$ref": "#/definitions/RatingsAlgorithmConfig"
+                },
+                "remom": {
+                    "$ref": "#/definitions/ReMoMAlgorithmConfig"
+                },
+                "elo": {
+                    "$ref": "#/definitions/EloSelectionConfig"
+                },
+                "router_dc": {
+                    "$ref": "#/definitions/RouterDCSelectionConfig"
+                },
+                "automix": {
+                    "$ref": "#/definitions/AutoMixSelectionConfig"
+                },
+                "hybrid": {
+                    "$ref": "#/definitions/HybridSelectionConfig"
+                },
+                "on_error": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "type"
+            ]
+        },
+        "ConfidenceAlgorithmConfig": {
+            "type": "object",
+            "properties": {
+                "confidence_method": {
+                    "type": "string"
+                },
+                "threshold": {
+                    "type": "number"
+                },
+                "hybrid_weights": {
+                    "$ref": "#/definitions/HybridWeightsConfig"
+                },
+                "on_error": {
+                    "type": "string"
+                },
+                "escalation_order": {
+                    "type": "string"
+                },
+                "cost_quality_tradeoff": {
+                    "type": "number"
+                }
+            }
+        },
+        "HybridWeightsConfig": {
+            "type": "object",
+            "properties": {
+                "logprob_weight": {
+                    "type": "number"
+                },
+                "margin_weight": {
+                    "type": "number"
+                }
+            }
+        },
+        "RatingsAlgorithmConfig": {
+            "type": "object",
+            "properties": {
+                "max_concurrent": {
+                    "type": "integer"
+                },
+                "on_error": {
+                    "type": "string"
+                }
+            }
+        },
+        "ReMoMAlgorithmConfig": {
+            "type": "object",
+            "properties": {
+                "breadth_schedule": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "model_distribution": {
+                    "type": "string"
+                },
+                "temperature": {
+                    "type": "number"
+                },
+                "include_reasoning": {
+                    "type": "boolean"
+                },
+                "compaction_strategy": {
+                    "type": "string"
+                },
+                "compaction_tokens": {
+                    "type": "integer"
+                },
+                "synthesis_template": {
+                    "type": "string"
+                },
+                "max_concurrent": {
+                    "type": "integer"
+                },
+                "on_error": {
+                    "type": "string"
+                },
+                "shuffle_seed": {
+                    "type": "integer"
+                },
+                "include_intermediate_responses": {
+                    "type": "boolean"
+                },
+                "max_responses_per_round": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "breadth_schedule"
+            ]
+        }
+    }
+}
