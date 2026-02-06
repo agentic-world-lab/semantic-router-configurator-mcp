@@ -46,13 +46,11 @@ brew install kustomize
 
 Deploy the semantic router with the MCP server sidecar:
 
-
-
 ```bash
 helm upgrade -i semantic-router oci://ghcr.io/vllm-project/charts/semantic-router \
 --version v0.0.0-latest \
 --namespace vllm-semantic-router-system  \
---create-namespace   \
+--create-namespace \
 --set image.repository=${SEMANTIC_ROUTER_IMAGE_REPO} \
 --set image.tag=${SEMANTIC_ROUTER_IMAGE_TAG} \
 --set config.classifier.pii_model.pii_mapping_path="models/pii_classifier_modernbert-base_presidio_token_model/label_mapping.json" \
